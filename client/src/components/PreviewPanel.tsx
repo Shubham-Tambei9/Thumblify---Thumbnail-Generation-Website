@@ -9,14 +9,19 @@ const PreviewPanel = ({thumbnail, isLoading, aspectRatio} : {thumbnail: IThumbna
         '9:16': 'aspect-[9/16]',
     } as Record<AspectRatio,string>;
 
-    const onDownload = ()=>{
-        if(!thumbnail?.image_url) return;
+    const onDownload = () => {
+        if (!thumbnail?.image_url) return;
+
         const link = document.createElement('a');
-        link.href = thumbnail?.image_url.replace('/upload', '/upload/f1_attachment');
+
+        // Use Cloudinary download flag so the image is downloaded instead of opened
+        link.href = thumbnail.image_url.replace('/upload', '/upload/fl_attachment');
+        link.download = `${thumbnail.title || 'thumbnail'}.png`;
+
         document.body.appendChild(link);
         link.click();
         link.remove();
-    }
+    };
 
 
   return (

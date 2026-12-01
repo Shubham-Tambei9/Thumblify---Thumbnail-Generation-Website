@@ -1,0 +1,28 @@
+# Render Blueprint: deploys the Thumblify API (server/) as a web service.
+# Render dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: thumblify-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --include=dev   # tsx (used by "npm start") is a dev dependency
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      # Copy these values from server/.env when Render asks for them
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      # Your live frontend URL(s), comma-separated, e.g. https://thumblify-frontend-nu.vercel.app
+      - key: CLIENT_URL
+        sync: false

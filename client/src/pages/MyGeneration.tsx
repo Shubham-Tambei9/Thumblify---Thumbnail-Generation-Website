@@ -35,25 +35,21 @@ const MyGeneration = () => {
     }
   }
 
-  const handleDownload = async (image_url: string) => {
+  const handleDownload = (image_url?: string, title?: string) => {
     try {
-      const response = await fetch(image_url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);
+      if (!image_url) {
+        toast.error("Image is not ready to download yet.");
+        return;
       }
 
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-
       const link = document.createElement("a");
-      link.href = url;
-      link.download = "thumbnail.png";
+      // Use Cloudinary download flag so the image is downloaded instead of opened
+      link.href = image_url.replace("/upload", "/upload/fl_attachment");
+      link.download = `${title || "thumbnail"}.png`;
 
       document.body.appendChild(link);
       link.click();
       link.remove();
-
-      URL.revokeObjectURL(url);
     } catch (error: any) {
       console.error(error);
       toast.error(error?.message || "Failed to download image");
@@ -143,11 +139,11 @@ const MyGeneration = () => {
                  
                  <div onClick={(e)=>e.stopPropagation()} className="absolute bottom-2 right-2 max-sm:flex sm:hidden group-hover:flex gaap-1.5">
 
-                  <TrashIcon 
+                  <TrashIcon
                   onClick={()=> handleDelete(thumb._id)} className="size-6 bg-black/50 p-1 rounded hover:bg-pink-600 transition-all"/>
 
                   <DownloadIcon
-                  onClick={()=> handleDownload(thumb.image_url!)}  className="size-6 bg-black/50 p-1 rounded hover:bg-pink-600 transition-all"/>
+                  onClick={()=> handleDownload(thumb.image_url, thumb.title)}  className="size-6 bg-black/50 p-1 rounded hover:bg-pink-600 transition-all"/>
                   
                   <Link target="_blank" to={`/preview?thumbnail_url=${thumb.image_url}&title=${thumb.title}`}>
 

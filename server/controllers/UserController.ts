@@ -6,7 +6,11 @@ export const getUsersThumbnails = async(req: Request, res: Response)=>{
     try {
         const {userId} = req.session;
 
-        const thumbnails = await Thumbnail.find({userId}).sort({createdAt: -1})
+        // Only the fields the gallery needs, as plain objects (lean) for a smaller, faster response
+        const thumbnails = await Thumbnail.find({userId})
+            .select('title style aspect_ratio color_scheme image_url isGenerating createdAt')
+            .sort({createdAt: -1})
+            .lean()
         res.json({thumbnails})
 
     } catch (error:any) {
@@ -21,7 +25,10 @@ export const getThumbnailbyId = async(req: Request, res: Response)=>{
         const {userId} = req.session;
         const { id } = req.params;
 
-        const thumbnail = await Thumbnail.findOne({userId,_id:id});
+        const thumbnail = await Thumbnail.findOne({userId,_id:id}).lean();
+        if(!thumbnail){
+            return res.status(404).json({message: 'Thumbnail not found'})
+        }
         res.json({thumbnail})
         
     } catch (error:any) {

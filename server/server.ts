@@ -2,6 +2,7 @@ import express, { Request, Response } from 'express';
 import cors from 'cors';
 import 'dotenv/config';
 import connectDB from './configs/db';
+import mongoose from 'mongoose';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import AuthRouter from './routes/AuthRoutes';
@@ -17,8 +18,17 @@ declare module 'express-session' {
 
 const app = express();
 
+// Allowed frontends: local dev + live site. Extra origins (comma-separated)
+// can be added with the CLIENT_URL environment variable.
+const allowedOrigins = [
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'https://thumblify-frontend-nu.vercel.app',
+    ...(process.env.CLIENT_URL || '').split(',').map((o) => o.trim()).filter(Boolean),
+];
+
 app.use(cors({
-    origin: ['http://localhost:5173','http://localhost:3000','https://thumblify-frontend-nu.vercel.app'],
+    origin: allowedOrigins,
     credentials: true
 }));
 
@@ -45,6 +55,12 @@ app.use(express.json());
 
 app.get('/', (req: Request, res: Response) => {
   res.send('Server is Live!');
+});
+
+// Health check for the hosting platform: also reports the database state
+app.get('/health', (req: Request, res: Response) => {
+  const dbUp = mongoose.connection.readyState === 1;
+  res.status(dbUp ? 200 : 503).json({ status: dbUp ? 'ok' : 'degraded', database: dbUp ? 'connected' : 'disconnected' });
 });
 
 app.use('/api/auth', AuthRouter)

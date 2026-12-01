@@ -4,12 +4,14 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import "./globals.css";
 import LenisScroll from "./components/LenisScroll";
-import Generate from "./pages/Generate";
-import MyGeneration from "./pages/MyGeneration";
-import YtPreview from "./pages/YtPreview";
-import Login from "./components/Login";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "react-hot-toast";
+
+// Route-level code splitting: these pages load only when visited
+const Generate = lazy(() => import("./pages/Generate"));
+const MyGeneration = lazy(() => import("./pages/MyGeneration"));
+const YtPreview = lazy(() => import("./pages/YtPreview"));
+const Login = lazy(() => import("./components/Login"));
 
 export default function App() {
 
@@ -24,6 +26,7 @@ export default function App() {
             <Toaster/>
             <LenisScroll />
             <Navbar />
+            <Suspense fallback={<div className="min-h-screen" />}>
             <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/generate" element={<Generate />} />
@@ -32,6 +35,7 @@ export default function App() {
                 <Route path="/preview" element={<YtPreview />} />
                 <Route path="/login" element={<Login />} />
             </Routes>
+            </Suspense>
             <Footer />
         </>
     );

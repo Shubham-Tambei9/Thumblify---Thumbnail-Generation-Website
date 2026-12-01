@@ -2,8 +2,6 @@ import { Request, Response } from "express";
 import Thumbnail from "../models/Thumbnail";
 import { GenerateContentConfig, HarmBlockThreshold, HarmCategory } from "@google/genai";
 import ai from "../configs/ai";
-import path from "node:path";
-import  fs from 'fs';
 import { v2 as cloudinary } from 'cloudinary'
 
 const stylePrompts = {
@@ -27,6 +25,7 @@ const colorSchemeDescriptions = {
 
 
 export const generateThumbnail = async (req: Request, res: Response)=>{
+    let thumbnailId: unknown = null;
     try {
         const {userId} = req.session;
         const {title,prompt: user_prompt, style, aspect_ratio, color_scheme, text_overlay} = req.body;
@@ -42,6 +41,7 @@ export const generateThumbnail = async (req: Request, res: Response)=>{
             text_overlay,
             isGenerating: true
         })
+        thumbnailId = thumbnail._id;
 
         const model = 'gemini-3-pro-image-preview';
 
@@ -56,16 +56,16 @@ export const generateThumbnail = async (req: Request, res: Response)=>{
             },
             safetySettings: [
                 {
-                    category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.OFF
+                    category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE
                 },
                 {
-                    category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.OFF
+                    category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE
                 },
                 {
-                    category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.OFF
+                    category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE
                 },
                 {
-                    category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.OFF
+                    category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE
                 },
             ]
         }
@@ -104,16 +104,15 @@ export const generateThumbnail = async (req: Request, res: Response)=>{
           }
         }
 
-        const filename = `final-output-${Date.now()}.png`;
-        const filePath = path.join('images',filename);
+        if(!finalBuffer){
+            throw new Error('No image returned by the model')
+        }
 
-        // Create the images directory if it doesn't exist
-        fs.mkdirSync('images', {recursive: true})
-
-        // Write the final image to the file
-        fs.writeFileSync(filePath, finalBuffer!);
-        
-        const uploadResult = await cloudinary.uploader.upload(filePath, {resource_type:'image'})
+        // Upload straight from memory: no temp file on disk (serverless file systems are read-only)
+        const uploadResult = await cloudinary.uploader.upload(
+            `data:image/png;base64,${finalBuffer.toString('base64')}`,
+            {resource_type:'image'}
+        )
 
         thumbnail.image_url = uploadResult.url;
         thumbnail.isGenerating = false;
@@ -121,11 +120,12 @@ export const generateThumbnail = async (req: Request, res: Response)=>{
 
         res.json({message: 'Thumbnail Generated', thumbnail})
 
-        // remove image file from disk
-        fs.unlinkSync(filePath)
-
     } catch (error: any) {
           console.log(error);
+          // Don't leave a record stuck in "generating" forever
+          if(thumbnailId){
+              await Thumbnail.findByIdAndDelete(thumbnailId).catch(()=>{});
+          }
           res.status(500).json({message: error.message});
     }
 }
@@ -136,11 +136,15 @@ export const deleteThumbnail = async (req: Request, res: Response)=>{
         const {id} = req.params;
         const {userId} = req.session;
 
-        await Thumbnail.findByIdAndDelete({_id:id, userId})
+        // Match on both id AND owner: users can only delete their own thumbnails
+        const deleted = await Thumbnail.findOneAndDelete({_id:id, userId})
+        if(!deleted){
+            return res.status(404).json({ message: 'Thumbnail not found' });
+        }
 
         res.json({ message: 'Thumbnail deleted successfully' });
     } catch (error: any) {
          console.log(error);
         res.status(500).json({message: error.message});
     }
-}
+}

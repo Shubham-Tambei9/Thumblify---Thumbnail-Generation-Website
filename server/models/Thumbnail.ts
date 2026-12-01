@@ -29,9 +29,13 @@ const ThumbnailSchema = new mongoose.Schema<IThumbnail>(
     prompt_used: {type: String},
     user_prompt: {type: String},
     isGenerating: {type: Boolean, default: true},
-    }
+    },
+    { timestamps: true } // adds createdAt/updatedAt so "newest first" sorting works
 )
+
+// Compound index: a user's thumbnails, newest first, without a full collection scan
+ThumbnailSchema.index({ userId: 1, createdAt: -1 });
 
 const Thumbnail = mongoose.models.Thumbnail || mongoose.model<IThumbnail>('Thumbnail', ThumbnailSchema)
 
-export default Thumbnail;
+export default Thumbnail;
