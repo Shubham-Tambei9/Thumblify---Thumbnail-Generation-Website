@@ -6,7 +6,7 @@ import AspectRatioSelector from "../components/AspectRatioSelector";
 import StyleSelector from "../components/StyleSelector";
 import ColorSchemeSelector from "../components/ColorSchemeSelector";
 import PreviewPanel from "../components/PreviewPanel";
-import { useAuth } from "../context/AuthContext";
+import { getErrorMessage, useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
 import api from "../configs/api";
 
@@ -33,8 +33,8 @@ const Generate = () => {
 
     const handleGenerate = async () => {
           if(!isLoggedIn) return toast.error('Please login to generate thumbnails')
-              if(!title.trim()) return toast.error('Title is required')
-                setLoading(true)
+          if(!title.trim()) return toast.error('Title is required')
+          setLoading(true)
 
           const api_payload = {
             title,
@@ -45,10 +45,16 @@ const Generate = () => {
             text_overlay: true,
           }
 
-          const {data} = await api.post('/api/thumbnail/generate', api_payload);
-          if(data.thumbnail){
-            navigate('/generate' + data.thumbnail._id);
-            toast.success(data.message)
+          try {
+            const {data} = await api.post('/api/thumbnail/generate', api_payload);
+            if(data.thumbnail){
+              navigate('/generate/' + data.thumbnail._id);
+              toast.success(data.message)
+            }
+          } catch (error) {
+            console.log(error);
+            toast.error(getErrorMessage(error))
+            setLoading(false)
           }
 
     }
@@ -66,7 +72,8 @@ const Generate = () => {
 
       } catch (error:any) {
          console.log(error);
-         toast.error(error?.response?.data?.message || error.message)
+         toast.error(getErrorMessage(error))
+         setLoading(false)
       }
 
     }

@@ -8,8 +8,8 @@ interface AuthContextProps {
     setIsLoggedIn: (isLoggedIn: boolean) => void;
     user: IUser | null;
     setUser: (user: IUser | null) => void;
-    login: (user: {email:string; password:string;})=>Promise<void>;
-    signUp: (user: {name:string; email:string; password:string;})=>Promise<void>;
+    login: (user: {email:string; password:string;})=>Promise<boolean>;
+    signUp: (user: {name:string; email:string; password:string;})=>Promise<boolean>;
     logout: ()=>Promise<void>;
 
 }
@@ -20,10 +20,18 @@ const AuthContext = createContext<AuthContextProps>({
     setIsLoggedIn: ()=>{},
     user: null,
     setUser: ()=>{},
-    login: async () => {},
-    signUp: async () => {},
+    login: async () => false,
+    signUp: async () => false,
     logout: async () => {},
 })
+
+// Turn an API/network error into a message worth showing the user
+export const getErrorMessage = (error: any): string => {
+    if (error?.response?.data?.message) return error.response.data.message;
+    if (error?.response?.status === 429) return 'Too many attempts. Please try again later.';
+    if (error?.code === 'ERR_NETWORK') return 'Cannot reach the server. Please check your connection and try again.';
+    return error?.message || 'Something went wrong. Please try again.';
+}
 
 export const AuthProvider = ({children}: {children: React.ReactNode})=>{
 
@@ -38,8 +46,11 @@ export const AuthProvider = ({children}: {children: React.ReactNode})=>{
                 setIsLoggedIn(true)
               }
               toast.success(data.message)
+              return true
            } catch (error) {
                 console.log(error);
+                toast.error(getErrorMessage(error))
+                return false
            }
     }
 
@@ -51,19 +62,24 @@ export const AuthProvider = ({children}: {children: React.ReactNode})=>{
                 setIsLoggedIn(true)
             }
             toast.success(data.message)
+            return true
            } catch (error) {
                 console.log(error);
+                toast.error(getErrorMessage(error))
+                return false
            }
     }
 
     const logout = async ()=>{
          try {
             const {data} = await api.post('/api/auth/logout');
-            setUser(null)
-            setIsLoggedIn(false)
             toast.success(data.message)
            } catch (error) {
                 console.log(error);
+           } finally {
+                // Log out locally even if the server session had already expired
+                setUser(null)
+                setIsLoggedIn(false)
            }
     }
 
@@ -74,8 +90,8 @@ export const AuthProvider = ({children}: {children: React.ReactNode})=>{
               setUser(data.user as IUser)
               setIsLoggedIn(true)
             }
-           } catch (error) {
-                console.log(error);
+           } catch {
+                // Not logged in yet: nothing to show
            }
     }
 
@@ -99,4 +115,3 @@ export const AuthProvider = ({children}: {children: React.ReactNode})=>{
 }
 
 export const useAuth = ()=> useContext(AuthContext);
-

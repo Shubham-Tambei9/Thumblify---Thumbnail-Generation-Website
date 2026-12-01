@@ -6,6 +6,7 @@ import { ArrowUpRightIcon, DownloadIcon, TrashIcon } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import api from "../configs/api";
 import toast from "react-hot-toast";
+import { getErrorMessage } from "../context/AuthContext";
 
 const MyGeneration = () => {
 
@@ -28,7 +29,7 @@ const MyGeneration = () => {
       setThumbnails(data.thumbnails || [])
     } catch (error:any) {
        console.log(error);
-       toast.error(error?.response?.data?.message || error.message)
+       toast.error(getErrorMessage(error))
     }
     finally{
        setLoading(false);
@@ -62,10 +63,10 @@ const MyGeneration = () => {
       if(!confirm) return;
       const {data} = await api.delete(`/api/thumbnail/delete/${id}`)
       toast.success(data.message)
-      setThumbnails(thumbnails.filter((t)=> t._id));
+      setThumbnails((prev) => prev.filter((t) => t._id !== id));
     } catch (error:any) {
        console.log(error);
-       toast.error(error?.response?.data?.message || error.message)
+       toast.error(getErrorMessage(error))
     }
   }
 
@@ -145,7 +146,7 @@ const MyGeneration = () => {
                   <DownloadIcon
                   onClick={()=> handleDownload(thumb.image_url, thumb.title)}  className="size-6 bg-black/50 p-1 rounded hover:bg-pink-600 transition-all"/>
                   
-                  <Link target="_blank" to={`/preview?thumbnail_url=${thumb.image_url}&title=${thumb.title}`}>
+                  <Link target="_blank" to={`/preview?thumbnail_url=${encodeURIComponent(thumb.image_url || '')}&title=${encodeURIComponent(thumb.title)}`}>
 
                   <ArrowUpRightIcon className="size-6 bg-black/50 p-1 rounded hover:bg-pink-600 transition-all"/>
                   </Link>

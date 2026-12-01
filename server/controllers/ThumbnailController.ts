@@ -73,14 +73,14 @@ export const generateThumbnail = async (req: Request, res: Response)=>{
           let prompt = `Create a ${stylePrompts[style as keyof typeof stylePrompts]} for: "${title}"`;
 
           if(color_scheme){
-            prompt += `Use a ${colorSchemeDescriptions[color_scheme as keyof typeof colorSchemeDescriptions]} color scheme.`
+            prompt += ` Use a ${colorSchemeDescriptions[color_scheme as keyof typeof colorSchemeDescriptions]} color scheme.`
           }
 
           if(user_prompt){
-            prompt += `Additional details: ${user_prompt}.`
+            prompt += ` Additional details: ${user_prompt}.`
           }
 
-          prompt += `The thumbnail should be ${aspect_ratio}, visually stunning, and designed to maximize click-through rate. Make it bold, professional, and impossible to ignore.`
+          prompt += ` The thumbnail should be ${aspect_ratio || '16:9'}, visually stunning, and designed to maximize click-through rate. Make it bold, professional, and impossible to ignore.`
 
           // Generate the image using the ai model
           const response: any = await ai.models.generateContent({
@@ -114,7 +114,7 @@ export const generateThumbnail = async (req: Request, res: Response)=>{
             {resource_type:'image'}
         )
 
-        thumbnail.image_url = uploadResult.url;
+        thumbnail.image_url = uploadResult.secure_url; // https link, safe to show on an https site
         thumbnail.isGenerating = false;
         await thumbnail.save()
 

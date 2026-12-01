@@ -21,12 +21,25 @@ const Login = () => {
         setFormData(prev => ({ ...prev, [name]: value }))
     }
 
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const [submitting, setSubmitting] = useState(false)
+    const [slow, setSlow] = useState(false)
+
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        if(state === 'login'){
-            login(formData)
-        }else{
-            signUp(formData)
+        if (submitting) return
+        setSubmitting(true)
+        // The free backend sleeps when idle; tell the user if waking it takes a while
+        const slowTimer = setTimeout(() => setSlow(true), 5000)
+        try {
+            if(state === 'login'){
+                await login({ email: formData.email, password: formData.password })
+            }else{
+                await signUp(formData)
+            }
+        } finally {
+            clearTimeout(slowTimer)
+            setSlow(false)
+            setSubmitting(false)
         }
     }
    
@@ -64,18 +77,21 @@ const Login = () => {
 
                 <div className=" flex items-center mt-4 w-full bg-white/5 ring-2 ring-white/10 focus-within:ring-pink-500/60 h-12 rounded-full overflow-hidden pl-6 gap-2 transition-all ">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-white/75" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"> <rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /> </svg>
-                    <input type="password" name="password" placeholder="Password" className="w-full bg-transparent text-white placeholder-white/60 border-none outline-none" value={formData.password} onChange={handleChange} required />
+                    <input type="password" name="password" placeholder="Password" className="w-full bg-transparent text-white placeholder-white/60 border-none outline-none" value={formData.password} onChange={handleChange} required minLength={state === "login" ? undefined : 6} />
                 </div>
 
                 <div className="mt-4 text-left">
-                    <button className="text-sm text-pink-400 hover:underline">
+                    <button type="button" className="text-sm text-pink-400 hover:underline">
                         Forget password?
                     </button>
                 </div>
 
-                <button type="submit" className="mt-2 w-full h-11 rounded-full text-white bg-pink-600 hover:bg-pink-500 transition " >
-                    {state === "login" ? "Login" : "Sign up"}
+                <button type="submit" disabled={submitting} className="mt-2 w-full h-11 rounded-full text-white bg-pink-600 hover:bg-pink-500 transition disabled:opacity-60 disabled:cursor-wait" >
+                    {submitting ? "Please wait..." : state === "login" ? "Login" : "Sign up"}
                 </button>
+                {slow && (
+                    <p className="text-xs text-zinc-400 mt-2">The server is waking up, this can take up to a minute...</p>
+                )}
 
                 <p onClick={() => setState(prev => prev === "login" ? "register" : "login")} className="text-gray-400 text-sm mt-3 mb-11 cursor-pointer" >
                     {state === "login" ? "Don't have an account?" : "Already have an account?"}
